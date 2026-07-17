@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <!-- SEO Meta Tags -->
+    <title>AeroSky - Premium Asynchronous Weather Dashboard</title>
+    <meta name="description" content="AeroSky is a premium real-time weather dashboard featuring beautiful glassmorphic visual themes, location search with auto-suggest, micro-animations, and detailed 7-day and hourly weather forecasts.">
+    <meta name="keywords" content="weather, dashboard, forecast, real-time, glassmorphic, asynchronous, web app">
+    <meta name="author" content="AeroSky team">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- CSS stylesheet -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="theme-default">
+    <div class="background-overlay"></div>
+    
+    <div class="app-container">
+        <!-- Header Section -->
+        <header class="app-header">
+            <div class="logo-container">
+                <i data-lucide="cloud-sun" class="logo-icon animate-pulse"></i>
+                <div>
+                    <h1 id="app-title">AeroSky</h1>
+                    <p class="subtitle">Asynchronous Weather Insights</p>
+                </div>
+            </div>
+            <div class="date-container" id="current-date-time">
+                Loading date & time...
+            </div>
+        </header>
+
+        <!-- Main Search and Search History Section -->
+        <section class="search-section" aria-label="Search City Weather">
+            <div class="search-bar-wrapper">
+                <form id="search-form" class="search-form" autocomplete="off">
+                    <div class="input-wrapper">
+                        <i data-lucide="search" class="search-icon"></i>
+                        <input type="text" id="search-input" placeholder="Search for cities (e.g. London, Tokyo)..." aria-label="City Name">
+                        <button type="button" id="clear-search-btn" class="clear-btn hidden" aria-label="Clear Search Input">
+                            <i data-lucide="x"></i>
+                        </button>
+                    </div>
+                    <button type="submit" id="search-submit-btn" class="primary-btn">
+                        <span>Search</span>
+                    </button>
+                    <button type="button" id="geo-location-btn" class="icon-btn" title="Use current location" aria-label="Use Current Location">
+                        <i data-lucide="map-pin"></i>
+                    </button>
+                </form>
+                
+                <!-- Autocomplete Dropdown -->
+                <div id="autocomplete-dropdown" class="autocomplete-dropdown hidden">
+                    <ul id="autocomplete-list" class="autocomplete-list"></ul>
+                </div>
+            </div>
+
+            <!-- Search History / Saved Cities -->
+            <div class="history-container hidden" id="history-container">
+                <span class="history-label">Recent searches:</span>
+                <div class="history-tags" id="history-tags">
+                    <!-- Dynamic tag buttons will be added here -->
+                </div>
+                <button id="clear-history-btn" class="text-link-btn" title="Clear all recent searches">Clear all</button>
+            </div>
+        </section>
+
+        <!-- Loading Spinner Container -->
+        <div id="loading-spinner" class="loading-container hidden">
+            <div class="spinner"></div>
+            <p>Gathering atmospheric metrics...</p>
+        </div>
+
+        <!-- Error Card -->
+        <div id="error-card" class="error-card hidden">
+            <div class="error-content">
+                <i data-lucide="alert-triangle" class="error-icon"></i>
+                <div class="error-text">
+                    <h3 id="error-title">Request Failed</h3>
+                    <p id="error-message">We couldn't retrieve the weather metrics. Please verify the city name or check your connection.</p>
+                </div>
+            </div>
+            <button id="error-close-btn" class="error-close-btn" aria-label="Close error message">
+                <i data-lucide="x"></i>
+            </button>
+        </div>
+
+        <!-- Dashboard Grid Layout -->
+        <main class="dashboard-grid hidden" id="dashboard-main">
+            
+            <!-- CURRENT WEATHER COLUMN/CARD -->
+            <section class="card current-weather-card" id="current-weather-section" aria-label="Current Weather Information">
+                <div class="weather-main-details">
+                    <div class="location-details">
+                        <h2 id="weather-city">City Name</h2>
+                        <span id="weather-country" class="country-badge">Country</span>
+                    </div>
+                    <div class="weather-visual">
+                        <div id="weather-icon-wrapper" class="weather-icon-wrapper">
+                            <!-- Weather icon injected via JS -->
+                            <i data-lucide="sun" class="huge-weather-icon"></i>
+                        </div>
+                        <div class="temperature-wrapper">
+                            <span id="current-temp" class="large-temp">--</span>
+                            <span class="temp-unit">°C</span>
+                        </div>
+                    </div>
+                    <div class="weather-condition-desc">
+                        <span id="weather-desc" class="condition-label">Condition</span>
+                        <div class="min-max-wrapper">
+                            <span>H: <strong id="temp-max">--</strong>°</span>
+                            <span>L: <strong id="temp-min">--</strong>°</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- DETAILED WEATHER METRICS GRID -->
+            <section class="metrics-grid" aria-label="Key Atmospheric Metrics">
+                <!-- Feels Like -->
+                <div class="card metric-card">
+                    <div class="metric-header">
+                        <i data-lucide="thermometer"></i>
+                        <h3>Feels Like</h3>
+                    </div>
+                    <div class="metric-value-wrapper">
+                        <span id="metric-feels-like" class="metric-value">--</span>
+                        <span class="metric-unit">°C</span>
+                    </div>
+                    <p class="metric-footer" id="feels-like-eval">Loading evaluation...</p>
+                </div>
+
+                <!-- Humidity -->
+                <div class="card metric-card">
+                    <div class="metric-header">
+                        <i data-lucide="droplets"></i>
+                        <h3>Humidity</h3>
+                    </div>
+                    <div class="metric-value-wrapper">
+                        <span id="metric-humidity" class="metric-value">--</span>
+                        <span class="metric-unit">%</span>
+                    </div>
+                    <div class="progress-bar-container">
+                        <div class="progress-bar-fill" id="humidity-progress" style="width: 0%"></div>
+                    </div>
+                    <p class="metric-footer" id="humidity-eval">Loading evaluation...</p>
+                </div>
+
+                <!-- Wind Speed -->
+                <div class="card metric-card">
+                    <div class="metric-header">
+                        <i data-lucide="wind"></i>
+                        <h3>Wind Speed</h3>
+                    </div>
+                    <div class="metric-value-wrapper">
+                        <span id="metric-wind" class="metric-value">--</span>
+                        <span class="metric-unit">km/h</span>
+                    </div>
+                    <p class="metric-footer" id="wind-eval">Direction: --</p>
+                </div>
+
+                <!-- Barometric Pressure -->
+                <div class="card metric-card">
+                    <div class="metric-header">
+                        <i data-lucide="gauge"></i>
+                        <h3>Pressure</h3>
+                    </div>
+                    <div class="metric-value-wrapper">
+                        <span id="metric-pressure" class="metric-value">--</span>
+                        <span class="metric-unit">hPa</span>
+                    </div>
+                    <p class="metric-footer" id="pressure-eval">Loading evaluation...</p>
+                </div>
+
+                <!-- Cloud Cover -->
+                <div class="card metric-card">
+                    <div class="metric-header">
+                        <i data-lucide="cloud"></i>
+                        <h3>Cloud Cover</h3>
+                    </div>
+                    <div class="metric-value-wrapper">
+                        <span id="metric-clouds" class="metric-value">--</span>
+                        <span class="metric-unit">%</span>
+                    </div>
+                    <div class="progress-bar-container">
+                        <div class="progress-bar-fill" id="clouds-progress" style="width: 0%"></div>
+                    </div>
+                    <p class="metric-footer" id="clouds-eval">Loading evaluation...</p>
+                </div>
+
+                <!-- UV Index -->
+                <div class="card metric-card">
+                    <div class="metric-header">
+                        <i data-lucide="sun-medium"></i>
+                        <h3>Max UV Index</h3>
+                    </div>
+                    <div class="metric-value-wrapper">
+                        <span id="metric-uv" class="metric-value">--</span>
+                        <span class="metric-unit">UV</span>
+                    </div>
+                    <p class="metric-footer" id="uv-eval">Loading evaluation...</p>
+                </div>
+            </section>
+
+            <!-- HOURLY FORECAST (CAROUSEL / SCROLL CONTAINER WITH GRAPH) -->
+            <section class="card hourly-forecast-card" aria-label="Hourly Weather Trend">
+                <div class="card-title-container">
+                    <i data-lucide="clock"></i>
+                    <h2>Hourly Forecast</h2>
+                    <span class="info-label">Next 24 hours</span>
+                </div>
+                
+                <div class="hourly-visualization-wrapper">
+                    <!-- Scrollable Cards Container -->
+                    <div class="hourly-cards-container" id="hourly-cards-container">
+                        <!-- Cards dynamically generated via JavaScript -->
+                    </div>
+                    
+                    <!-- Sparkline Curve Overlay Layer -->
+                    <div class="hourly-graph-overlay" id="hourly-graph-overlay">
+                        <svg id="hourly-sparkline" width="100%" height="60" preserveAspectRatio="none">
+                            <defs>
+                                <linearGradient id="sparkline-gradient" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="rgba(255, 255, 255, 0.4)"/>
+                                    <stop offset="100%" stop-color="rgba(255, 255, 255, 0.0)"/>
+                                </linearGradient>
+                            </defs>
+                            <path id="sparkline-path" fill="none" stroke="rgba(255, 255, 255, 0.8)" stroke-width="2.5" stroke-linecap="round"></path>
+                            <path id="sparkline-area" fill="url(#sparkline-gradient)"></path>
+                            <g id="sparkline-dots"></g>
+                        </svg>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 7-DAY FORECAST SECTION -->
+            <section class="card daily-forecast-card" aria-label="7-Day Weather Forecast">
+                <div class="card-title-container">
+                    <i data-lucide="calendar"></i>
+                    <h2>7-Day Forecast</h2>
+                </div>
+                <div class="daily-list-container" id="daily-list-container">
+                    <!-- List items generated via JavaScript -->
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Lucide icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Core Application Logic -->
+    <script src="app.js"></script>
+</body>
+</html>
