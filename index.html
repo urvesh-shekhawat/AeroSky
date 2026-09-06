@@ -15,6 +15,10 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0f172a">
+
     <!-- CSS stylesheet -->
     <link rel="stylesheet" href="style.css">
 </head>
@@ -31,8 +35,17 @@
                     <p class="subtitle">Asynchronous Weather Insights</p>
                 </div>
             </div>
-            <div class="date-container" id="current-date-time">
-                Loading date & time...
+            <div class="header-controls">
+                <div class="unit-toggle">
+                    <span class="unit-label active" id="unit-c">°C</span>
+                    <button class="toggle-track" id="unit-toggle-btn" aria-label="Toggle Temperature Unit">
+                        <div class="toggle-thumb"></div>
+                    </button>
+                    <span class="unit-label" id="unit-f">°F</span>
+                </div>
+                <div class="date-container" id="current-date-time">
+                    Loading date & time...
+                </div>
             </div>
         </header>
 
@@ -61,13 +74,24 @@
                 </div>
             </div>
 
-            <!-- Search History / Saved Cities -->
-            <div class="history-container hidden" id="history-container">
-                <span class="history-label">Recent searches:</span>
-                <div class="history-tags" id="history-tags">
-                    <!-- Dynamic tag buttons will be added here -->
+            <!-- Saved & Recent Locations -->
+            <div class="locations-containers">
+                <!-- Favorites / Saved Cities -->
+                <div class="history-container hidden" id="favorites-container">
+                    <span class="history-label"><i data-lucide="star" style="width: 14px; height: 14px; fill: currentColor;"></i> Saved:</span>
+                    <div class="history-tags" id="favorites-tags">
+                        <!-- Dynamic favorite buttons -->
+                    </div>
                 </div>
-                <button id="clear-history-btn" class="text-link-btn" title="Clear all recent searches">Clear all</button>
+
+                <!-- Search History / Recent searches -->
+                <div class="history-container hidden" id="history-container">
+                    <span class="history-label">Recent:</span>
+                    <div class="history-tags" id="history-tags">
+                        <!-- Dynamic tag buttons will be added here -->
+                    </div>
+                    <button id="clear-history-btn" class="text-link-btn" title="Clear all recent searches">Clear</button>
+                </div>
             </div>
         </section>
 
@@ -98,7 +122,12 @@
             <section class="card current-weather-card" id="current-weather-section" aria-label="Current Weather Information">
                 <div class="weather-main-details">
                     <div class="location-details">
-                        <h2 id="weather-city">City Name</h2>
+                        <div class="city-name-wrapper">
+                            <h2 id="weather-city">City Name</h2>
+                            <button id="favorite-btn" class="favorite-btn" aria-label="Add to Favorites" title="Save to Favorites">
+                                <i data-lucide="star" id="favorite-icon"></i>
+                            </button>
+                        </div>
                         <span id="weather-country" class="country-badge">Country</span>
                     </div>
                     <div class="weather-visual">
@@ -206,6 +235,42 @@
                     </div>
                     <p class="metric-footer" id="uv-eval">Loading evaluation...</p>
                 </div>
+                
+                <!-- Air Quality Index (AQI) -->
+                <div class="card metric-card">
+                    <div class="metric-header">
+                        <i data-lucide="leaf"></i>
+                        <h3>Air Quality</h3>
+                    </div>
+                    <div class="metric-value-wrapper">
+                        <span id="metric-aqi" class="metric-value">--</span>
+                        <span class="metric-unit">AQI</span>
+                    </div>
+                    <div class="progress-bar-container">
+                        <div class="progress-bar-fill" id="aqi-progress" style="width: 0%"></div>
+                    </div>
+                    <p class="metric-footer" id="aqi-eval">Loading evaluation...</p>
+                </div>
+
+                <!-- Sun Tracker (Sunrise/Sunset) -->
+                <div class="card metric-card sun-tracker-card">
+                    <div class="metric-header">
+                        <i data-lucide="sunset"></i>
+                        <h3>Sun Tracker</h3>
+                    </div>
+                    <div class="sun-tracker-visual">
+                        <svg viewBox="0 0 200 100" class="sun-arc-svg">
+                            <path d="M 10 90 A 90 80 0 0 1 190 90" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="2" stroke-dasharray="4 4" />
+                            <path id="sun-arc-progress" d="M 10 90 A 90 80 0 0 1 190 90" fill="none" stroke="#fbbf24" stroke-width="3" stroke-dasharray="280" stroke-dashoffset="280" />
+                            <circle id="sun-icon-circle" cx="10" cy="90" r="6" fill="#fbbf24" filter="drop-shadow(0 0 4px #fbbf24)" />
+                        </svg>
+                        <div class="sun-times">
+                            <span id="sunrise-time">--:-- AM</span>
+                            <span id="sunset-time">--:-- PM</span>
+                        </div>
+                    </div>
+                    <p class="metric-footer" id="sun-eval">Loading evaluation...</p>
+                </div>
             </section>
 
             <!-- HOURLY FORECAST (CAROUSEL / SCROLL CONTAINER WITH GRAPH) -->
@@ -250,10 +315,29 @@
                 </div>
             </section>
         </main>
+
+        <!-- Footer Section -->
+        <footer class="app-footer">
+            <p>Developed for my portfolio. Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>.</p>
+        </footer>
     </div>
 
     <!-- Lucide icons CDN -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Service Worker Registration -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js').then((registration) => {
+                    console.log('ServiceWorker registration successful with scope: ', registration.scope);
+                }, (err) => {
+                    console.log('ServiceWorker registration failed: ', err);
+                });
+            });
+        }
+    </script>
+    
     <!-- Core Application Logic -->
     <script src="app.js"></script>
 </body>

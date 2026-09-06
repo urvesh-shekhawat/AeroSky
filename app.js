@@ -56,6 +56,24 @@ document.addEventListener('DOMContentLoaded', () => {
     const metricUv = document.getElementById('metric-uv');
     const uvEval = document.getElementById('uv-eval');
     
+    // NEW DOM Elements
+    const unitToggleBtn = document.getElementById('unit-toggle-btn');
+    const unitC = document.getElementById('unit-c');
+    const unitF = document.getElementById('unit-f');
+    const favoriteBtn = document.getElementById('favorite-btn');
+    const favoritesContainer = document.getElementById('favorites-container');
+    const favoritesTags = document.getElementById('favorites-tags');
+    
+    const metricAqi = document.getElementById('metric-aqi');
+    const aqiProgress = document.getElementById('aqi-progress');
+    const aqiEval = document.getElementById('aqi-eval');
+    
+    const sunriseTime = document.getElementById('sunrise-time');
+    const sunsetTime = document.getElementById('sunset-time');
+    const sunArcProgress = document.getElementById('sun-arc-progress');
+    const sunIconCircle = document.getElementById('sun-icon-circle');
+    const sunEval = document.getElementById('sun-eval');
+    
     // Forecast Containers
     const hourlyCardsContainer = document.getElementById('hourly-cards-container');
     const dailyListContainer = document.getElementById('daily-list-container');
@@ -63,7 +81,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- State Variables ---
     let searchDebounceTimer = null;
     let currentCoords = null;
+    let isFahrenheit = false;
+    let currentWeatherData = null; // cache to toggle units without refetching
     const searchHistoryKey = 'aerosky_search_history';
+    const favoritesKey = 'aerosky_favorites';
 
     // --- Weather Mapping Function ---
     function getWeatherDetails(code, isDay) {
@@ -116,7 +137,27 @@ document.addEventListener('DOMContentLoaded', () => {
     updateClock();
     setInterval(updateClock, 60000);
 
-    // --- History Helper Functions ---
+    // --- Unit Toggle & Temp Helper ---
+    function formatTemp(tempCelsius) {
+        if (isFahrenheit) {
+            return Math.round((tempCelsius * 9/5) + 32);
+        }
+        return Math.round(tempCelsius);
+    }
+
+    unitToggleBtn.addEventListener('click', () => {
+        isFahrenheit = !isFahrenheit;
+        unitToggleBtn.classList.toggle('is-fahrenheit', isFahrenheit);
+        unitC.classList.toggle('active', !isFahrenheit);
+        unitF.classList.toggle('active', isFahrenheit);
+        
+        // Re-render dashboard if we have data
+        if (currentWeatherData) {
+            renderDashboard(currentWeatherData.data, currentWeatherData.cityName, currentWeatherData.countryName);
+        }
+    });
+
+    // --- History & Favorites Helper Functions ---
     function getSearchHistory() {
         try {
             const history = localStorage.getItem(searchHistoryKey);
@@ -167,6 +208,66 @@ document.addEventListener('DOMContentLoaded', () => {
     clearHistoryBtn.addEventListener('click', () => {
         localStorage.removeItem(searchHistoryKey);
         renderSearchHistory();
+    });
+
+    // Favorites Logic
+    function getFavorites() {
+        try {
+            const favs = localStorage.getItem(favoritesKey);
+            return favs ? JSON.parse(favs) : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function toggleFavorite(location) {
+        let favs = getFavorites();
+        const existingIndex = favs.findIndex(item => item.latitude === location.latitude && item.longitude === location.longitude);
+        
+        if (existingIndex >= 0) {
+            favs.splice(existingIndex, 1);
+            favoriteBtn.classList.remove('is-favorite');
+        } else {
+            favs.push(location);
+            favoriteBtn.classList.add('is-favorite');
+        }
+        
+        localStorage.setItem(favoritesKey, JSON.stringify(favs));
+        renderFavorites();
+    }
+
+    function checkIsFavorite(lat, lon) {
+        const favs = getFavorites();
+        const isFav = favs.some(item => item.latitude === lat && item.longitude === lon);
+        favoriteBtn.classList.toggle('is-favorite', isFav);
+    }
+
+    function renderFavorites() {
+        const favs = getFavorites();
+        if (favs.length === 0) {
+            favoritesContainer.classList.add('hidden');
+            return;
+        }
+        
+        favoritesContainer.classList.remove('hidden');
+        favoritesTags.innerHTML = '';
+        
+        favs.forEach(item => {
+            const button = document.createElement('button');
+            button.className = 'history-tag';
+            button.innerHTML = `<i data-lucide="star" style="width: 12px; height: 12px; margin-right: 4px; fill: currentColor;"></i>${item.name}`;
+            button.addEventListener('click', () => {
+                fetchWeatherForLocation(item.latitude, item.longitude, item.name, item.country);
+            });
+            favoritesTags.appendChild(button);
+        });
+        if (window.lucide) window.lucide.createIcons();
+    }
+
+    favoriteBtn.addEventListener('click', () => {
+        if (currentCoords) {
+            toggleFavorite(currentCoords);
+        }
     });
 
     // --- Error Card Methods ---
@@ -251,24 +352,32 @@ document.addEventListener('DOMContentLoaded', () => {
         dashboardMain.classList.add('hidden');
         errorCard.classList.add('hidden');
         
+        currentCoords = { latitude: lat, longitude: lon, name: cityName, country: countryName };
+        checkIsFavorite(lat, lon);
+        
         try {
             const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,showers,snowfall,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max&timezone=auto`;
+            const aqiUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=us_aqi&timezone=auto`;
             
-            const response = await fetch(weatherUrl);
-            if (!response.ok) {
+            const [weatherRes, aqiRes] = await Promise.all([
+                fetch(weatherUrl),
+                fetch(aqiUrl).catch(() => null) // Ignore AQI fail
+            ]);
+            
+            if (!weatherRes.ok) {
                 throw new Error('Failed to retrieve weather data from Open-Meteo.');
             }
             
-            const data = await response.json();
+            const data = await weatherRes.json();
+            const aqiData = (aqiRes && aqiRes.ok) ? await aqiRes.json() : null;
+            
+            data.aqi = aqiData ? aqiData.current.us_aqi : null;
+            currentWeatherData = { data, cityName, countryName };
+            
             renderDashboard(data, cityName, countryName);
             
             // Save to history on successful fetch
-            saveToHistory({
-                name: cityName,
-                country: countryName,
-                latitude: lat,
-                longitude: lon
-            });
+            saveToHistory(currentCoords);
             
         } catch (error) {
             console.error('Error fetching weather:', error);
@@ -294,9 +403,9 @@ document.addEventListener('DOMContentLoaded', () => {
         weatherCountry.textContent = countryName;
         
         // Current Weather Card
-        currentTemp.textContent = Math.round(current.temperature_2m);
-        tempMax.textContent = Math.round(daily.temperature_2m_max[0]);
-        tempMin.textContent = Math.round(daily.temperature_2m_min[0]);
+        currentTemp.textContent = formatTemp(current.temperature_2m);
+        tempMax.textContent = formatTemp(daily.temperature_2m_max[0]);
+        tempMin.textContent = formatTemp(daily.temperature_2m_min[0]);
         weatherDesc.textContent = weatherInfo.text;
         
         // Weather Icon
@@ -304,8 +413,8 @@ document.addEventListener('DOMContentLoaded', () => {
         
         // Detailed Metrics
         // Feels Like
-        const feelsLike = Math.round(current.apparent_temperature);
-        metricFeelsLike.textContent = feelsLike;
+        const feelsLike = current.apparent_temperature;
+        metricFeelsLike.textContent = formatTemp(feelsLike);
         const diffTemp = feelsLike - current.temperature_2m;
         if (Math.abs(diffTemp) <= 1) {
             feelsLikeEval.textContent = "Similar to actual temperature.";
@@ -367,6 +476,71 @@ document.addEventListener('DOMContentLoaded', () => {
             uvEval.textContent = "High risk. Seek shade.";
         } else {
             uvEval.textContent = "Very high risk. Avoid outdoor exposure.";
+        }
+
+        // AQI
+        if (data.aqi !== null && data.aqi !== undefined) {
+            const aqiValue = data.aqi;
+            metricAqi.textContent = aqiValue;
+            aqiProgress.style.width = `${Math.min((aqiValue / 300) * 100, 100)}%`;
+            aqiProgress.className = 'progress-bar-fill'; // reset classes
+            
+            if (aqiValue <= 50) {
+                aqiEval.textContent = "Good air quality.";
+                aqiProgress.classList.add('aqi-good');
+            } else if (aqiValue <= 100) {
+                aqiEval.textContent = "Moderate air quality.";
+                aqiProgress.classList.add('aqi-moderate');
+            } else {
+                aqiEval.textContent = "Poor air quality. Health risks.";
+                aqiProgress.classList.add('aqi-poor');
+            }
+        } else {
+            metricAqi.textContent = "--";
+            aqiEval.textContent = "Data unavailable.";
+            aqiProgress.style.width = "0%";
+        }
+
+        // Sun Tracker
+        const sunriseIso = daily.sunrise[0];
+        const sunsetIso = daily.sunset[0];
+        if (sunriseIso && sunsetIso) {
+            const sunriseDate = new Date(sunriseIso + "Z");
+            const sunsetDate = new Date(sunsetIso + "Z");
+            
+            sunriseTime.textContent = sunriseDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
+            sunsetTime.textContent = sunsetDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
+            
+            // Calculate sun position (0 to 100%)
+            const nowEpoch = Date.now() + (data.utc_offset_seconds * 1000); // local time approx
+            const riseEpoch = sunriseDate.getTime();
+            const setEpoch = sunsetDate.getTime();
+            
+            let sunPercent = 0;
+            if (nowEpoch > setEpoch) {
+                sunPercent = 100;
+                sunEval.textContent = "Sun has set.";
+            } else if (nowEpoch < riseEpoch) {
+                sunPercent = 0;
+                sunEval.textContent = "Waiting for sunrise.";
+            } else {
+                sunPercent = ((nowEpoch - riseEpoch) / (setEpoch - riseEpoch)) * 100;
+                sunEval.textContent = "Daylight in progress.";
+            }
+            
+            // Map percentage to SVG dashoffset and position
+            // Arc dasharray is 280. Offset goes from 280 (empty) to 0 (full)
+            const offset = 280 - (280 * (sunPercent / 100));
+            sunArcProgress.style.strokeDashoffset = offset;
+            
+            // Calculate X,Y for the sun circle on the arc
+            // Arc center is ~100,90. Rx=90, Ry=80.
+            const angle = Math.PI - (sunPercent / 100) * Math.PI;
+            const cx = 100 + 90 * Math.cos(angle);
+            const cy = 90 - 80 * Math.sin(angle);
+            
+            sunIconCircle.setAttribute('cx', cx);
+            sunIconCircle.setAttribute('cy', cy);
         }
         
         // --- Populate Hourly Forecast & Sparkline Graph ---
@@ -432,7 +606,7 @@ document.addEventListener('DOMContentLoaded', () => {
             card.innerHTML = `
                 <span class="hour-time">${hourText}</span>
                 <i data-lucide="${hourWeather.icon}" class="hour-icon"></i>
-                <span class="hour-temp">${Math.round(tempVal)}°</span>
+                <span class="hour-temp">${formatTemp(tempVal)}°</span>
                 ${rainProb > 10 ? `
                     <span class="hour-pop">
                         <i data-lucide="droplet" style="width: 10px; height: 10px;"></i>
@@ -563,11 +737,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
                 <span class="day-desc">${dayWeather.text}</span>
                 <div class="temp-bar-container">
-                    <span class="temp-bar-label low">${Math.round(minT)}°</span>
+                    <span class="temp-bar-label low">${formatTemp(minT)}°</span>
                     <div class="temp-range-track">
                         <div class="temp-range-bar" style="left: ${minPct}%; right: ${100 - maxPct}%;"></div>
                     </div>
-                    <span class="temp-bar-label high">${Math.round(maxT)}°</span>
+                    <span class="temp-bar-label high">${formatTemp(maxT)}°</span>
                 </div>
             `;
             dailyListContainer.appendChild(item);
@@ -705,5 +879,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- Initialization Fetch ---
     // Load default city (New York) on app startup
     renderSearchHistory();
+    renderFavorites();
     fetchWeatherForLocation(40.71, -74.00, 'New York', 'United States');
 });
